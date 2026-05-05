@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Jira → Playwright Agent</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #ffffff; --bg2: #f6f6f4; --bg3: #efefed;
+      --text: #1a1a18; --text2: #5f5e5a; --text3: #9c9a92;
+      --border: rgba(0,0,0,0.1); --border2: rgba(0,0,0,0.18);
+      --blue: #185FA5; --blue-bg: #E6F1FB; --blue-text: #0C447C;
+      --green: #3B6D11; --green-bg: #EAF3DE; --green-text: #27500A;
+      --amber: #854F0B; --amber-bg: #FAEEDA; --amber-text: #633806;
+      --red: #A32D2D; --red-bg: #FCEBEB; --red-text: #791F1F;
+      --purple: #534AB7; --purple-bg: #EEEDFE; --purple-text: #3C3489;
+      --radius: 8px; --radius-lg: 12px;
+      --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --mono: 'SF Mono', 'Fira Code', Consolas, monospace;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #1c1c1a; --bg2: #252523; --bg3: #2e2e2b;
+        --text: #e8e6de; --text2: #a8a69e; --text3: #6e6c66;
+        --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.18);
+        --blue-bg: #042C53; --blue-text: #85B7EB;
+        --green-bg: #173404; --green-text: #C0DD97;
+        --amber-bg: #412402; --amber-text: #FAC775;
+        --red-bg: #501313; --red-text: #F09595;
+        --purple-bg: #26215C; --purple-text: #AFA9EC;
+      }
+    }
+    body { font-family: var(--font); background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.5; }
+    .container { max-width: 860px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    /* Header */
+    .page-header { margin-bottom: 2rem; }
+    .page-header h1 { font-size: 22px; font-weight: 500; margin-bottom: 4px; }
+    .page-header p { font-size: 13px; color: var(--text2); }
+    .badge { display: inline-flex; align-items: center; gap: 5px; font-size: 11px; font-weight: 500; padding: 3px 9px; border-radius: 20px; margin-left: 8px; vertical-align: middle; }
+    .badge-connected { background: var(--green-bg); color: var(--green-text); }
+    .badge-demo { background: var(--amber-bg); color: var(--amber-text); }
+    /* Input row */
+    .input-row { display: flex; gap: 8px; margin-bottom: 1rem; }
+    .input-row input { flex: 1; padding: 0 14px; height: 42px; border: 0.5px solid var(--border2); border-radius: var(--radius); background: var(--bg); color: var(--text); font-size: 15px; font-family: var(--mono); outline: none; transition: border-color .15s; }
+    .input-row input:focus { border-color: var(--blue); }
+    .input-row input::placeholder { font-family: var(--font); color: var(--text3); }
+    /* Buttons */
+    .btn { height: 42px; padding: 0 18px; border: 0.5px solid var(--border2); border-radius: var(--radius); background: var(--bg); color: var(--text); font-size: 13px; font-weight: 500; cursor: pointer; font-family: var(--font); transition: background .12s; white-space: nowrap; }
+    .btn:hover { background: var(--bg2); }
+    .btn:active { transform: scale(.98); }
+    .btn-primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+    .btn-primary:hover { opacity: .85; background: var(--text); }
+    .btn-primary:disabled { opacity: .4; cursor: not-allowed; transform: none; }
+    .btn-sm { height: 30px; font-size: 12px; padding: 0 12px; }
+    /* Config panel */
+    .config-card { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
+    .config-card h3 { font-size: 11px; font-weight: 500; color: var(--text2); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 14px; }
+    .field-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12px; color: var(--text2); }
+    .field input, .field select, .field textarea { padding: 8px 10px; border: 0.5px solid var(--border2); border-radius: var(--radius); background: var(--bg); color: var(--text); font-size: 13px; font-family: var(--font); outline: none; transition: border-color .12s; }
+    .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--blue); }
+    .field input[type=password] { font-family: var(--mono); }
+    .field textarea { resize: vertical; min-height: 60px; font-size: 12px; font-family: var(--mono); }
+    .hint { font-size: 11px; color: var(--text3); margin-top: 6px; }
+    /* Tags */
+    .tag-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+    .tag { display: inline-flex; align-items: center; padding: 4px 11px; border-radius: 20px; font-size: 12px; font-weight: 500; cursor: pointer; border: 0.5px solid var(--border); background: var(--bg); color: var(--text2); user-select: none; transition: all .12s; }
+    .tag.active { background: var(--blue-bg); color: var(--blue-text); border-color: transparent; }
+    /* Status */
+    .status { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-radius: var(--radius); font-size: 13px; margin-bottom: 1rem; }
+    .status-info { background: var(--blue-bg); color: var(--blue-text); }
+    .status-success { background: var(--green-bg); color: var(--green-text); }
+    .status-error { background: var(--red-bg); color: var(--red-text); }
+    .spinner { width: 14px; height: 14px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; flex-shrink: 0; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    /* Metrics */
+    .metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 1.5rem; }
+    .metric { background: var(--bg2); border-radius: var(--radius); padding: 12px 14px; }
+    .metric .label { font-size: 12px; color: var(--text2); margin-bottom: 4px; }
+    .metric .value { font-size: 24px; font-weight: 500; }
+    /* Tabs */
+    .tabs { display: flex; border-bottom: 0.5px solid var(--border); margin-bottom: 1.25rem; gap: 0; }
+    .tab-btn { padding: 8px 18px; font-size: 13px; cursor: pointer; color: var(--text2); background: none; border: none; border-bottom: 2px solid transparent; font-family: var(--font); transition: all .12s; margin-bottom: -0.5px; }
+    .tab-btn.active { color: var(--text); border-bottom-color: var(--text); font-weight: 500; }
+    .tab-btn:hover:not(.active) { color: var(--text); }
+    /* Test case cards */
+    .tc-card { border: 0.5px solid var(--border); border-radius: var(--radius-lg); margin-bottom: 10px; overflow: hidden; }
+    .tc-header { display: flex; align-items: flex-start; gap: 10px; padding: 13px 16px; cursor: pointer; border-bottom: 0.5px solid transparent; transition: background .1s; }
+    .tc-header:hover { background: var(--bg2); }
+    .tc-header.open { border-bottom-color: var(--border); }
+    .tc-id { font-size: 12px; font-weight: 500; font-family: var(--mono); color: var(--text2); flex-shrink: 0; padding-top: 1px; }
+    .tc-title { font-size: 14px; font-weight: 500; flex: 1; }
+    .tc-badges { display: flex; gap: 5px; flex-shrink: 0; }
+    .pill { display: inline-flex; align-items: center; font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 20px; }
+    .pill-positive { background: var(--green-bg); color: var(--green-text); }
+    .pill-negative { background: var(--red-bg); color: var(--red-text); }
+    .pill-edge { background: var(--amber-bg); color: var(--amber-text); }
+    .pill-security { background: var(--purple-bg); color: var(--purple-text); }
+    .pill-api { background: var(--blue-bg); color: var(--blue-text); }
+    .pill-high { background: var(--red-bg); color: var(--red-text); }
+    .pill-medium { background: var(--amber-bg); color: var(--amber-text); }
+    .pill-low { background: var(--green-bg); color: var(--green-text); }
+    .chevron { font-size: 11px; color: var(--text3); transition: transform .2s; flex-shrink: 0; padding-top: 2px; }
+    .chevron.open { transform: rotate(180deg); }
+    .tc-body { padding: 14px 16px; display: none; }
+    .tc-body.open { display: block; }
+    .tc-section { margin-bottom: 14px; }
+    .tc-section:last-child { margin-bottom: 0; }
+    .tc-section h4 { font-size: 11px; font-weight: 500; color: var(--text2); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; }
+    .step-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    .step-table th { font-size: 11px; font-weight: 500; color: var(--text3); text-align: left; padding: 4px 8px; border-bottom: 0.5px solid var(--border); }
+    .step-table td { padding: 7px 8px; vertical-align: top; border-bottom: 0.5px solid var(--border); color: var(--text); line-height: 1.5; }
+    .step-table tr:last-child td { border-bottom: none; }
+    .step-num { color: var(--text3); font-weight: 500; width: 24px; font-family: var(--mono); }
+    .precond { font-size: 13px; color: var(--text2); padding: 3px 0 3px 14px; position: relative; }
+    .precond::before { content: ''; position: absolute; left: 3px; top: 10px; width: 4px; height: 4px; border-radius: 50%; background: var(--text3); }
+    /* Code */
+    .code-toolbar { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+    .code-block { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 14px 16px; font-family: var(--mono); font-size: 12px; line-height: 1.7; white-space: pre-wrap; word-break: break-all; max-height: 480px; overflow-y: auto; color: var(--text); }
+    /* Empty state */
+    .empty { text-align: center; padding: 4rem 1rem; color: var(--text3); font-size: 14px; }
+    .empty .icon { font-size: 32px; margin-bottom: 12px; }
+    /* Toggle link */
+    .toggle-link { font-size: 12px; color: var(--text2); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; background: none; border: none; font-family: var(--font); padding: 0; }
+    @media (max-width: 600px) {
+      .metrics { grid-template-columns: 1fr 1fr; }
+      .field-grid { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+
+  <div class="page-header">
+    <h1>Jira → Playwright Agent <span id="mode-badge" class="badge badge-demo">demo mode</span></h1>
+    <p>Enter a Jira issue key. Claude generates test cases and a Playwright TypeScript spec.</p>
+  </div>
+
+  <div class="input-row">
+    <input id="jira-key" placeholder="PROJ-123" maxlength="40" autocomplete="off" spellcheck="false">
+    <button class="btn" onclick="toggleConfig()" id="cfg-btn">Configure</button>
+    <button class="btn btn-primary" id="gen-btn" onclick="generate()">Generate tests</button>
+  </div>
+
+  <div id="config-panel" style="display:none">
+    <div class="config-card">
+      <h3>Jira connection</h3>
+      <div class="field-grid">
+        <div class="field">
+          <label>Base URL</label>
+          <input id="jira-url" type="url" placeholder="https://org.atlassian.net">
+        </div>
+        <div class="field">
+          <label>Email</label>
+          <input id="jira-email" type="email" placeholder="you@company.com">
+        </div>
+      </div>
+      <div class="field">
+        <label>API token</label>
+        <input id="jira-token" type="password" placeholder="Atlassian API token">
+      </div>
+      <p class="hint">Without credentials the agent runs in demo mode — Claude infers feature context from the issue key pattern.</p>
+    </div>
+    <div class="config-card">
+      <h3>Generation options</h3>
+      <div class="field-grid" style="margin-bottom:12px">
+        <div class="field">
+          <label>Page Object Model</label>
+          <select id="use-pom">
+            <option value="true">Yes — generate POM class</option>
+            <option value="false">No — inline selectors</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Framework</label>
+          <select id="framework">
+            <option value="playwright-ts">Playwright (TypeScript)</option>
+            <option value="playwright-js">Playwright (JavaScript)</option>
+          </select>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:12px">
+        <label>Test types to include</label>
+        <div class="tag-row" id="type-tags">
+          <span class="tag active" data-val="positive">Happy path</span>
+          <span class="tag active" data-val="negative">Negative</span>
+          <span class="tag active" data-val="edge">Edge cases</span>
+          <span class="tag active" data-val="security">Security</span>
+          <span class="tag active" data-val="api">API contract</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>Extra context (optional)</label>
+        <textarea id="extra-ctx" placeholder="e.g. This is a PCI-DSS compliant payment flow. Card numbers must be masked."></textarea>
+      </div>
+    </div>
+  </div>
+
+  <div id="status-bar" style="display:none"></div>
+
+  <div id="results" style="display:none">
+    <div class="metrics" id="metrics-row"></div>
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('cases')">Test cases</button>
+      <button class="tab-btn" onclick="switchTab('playwright')">Playwright spec</button>
+      <button class="tab-btn" onclick="switchTab('pom')">Page object</button>
+    </div>
+    <div id="view-cases"><div id="tc-list"></div></div>
+    <div id="view-playwright" style="display:none">
+      <div class="code-toolbar"><button class="btn btn-sm" onclick="copyCode('pw-code')">Copy</button></div>
+      <div class="code-block" id="pw-code"></div>
+    </div>
+    <div id="view-pom" style="display:none">
+      <div class="code-toolbar"><button class="btn btn-sm" onclick="copyCode('pom-code')">Copy</button></div>
+      <div class="code-block" id="pom-code"></div>
+    </div>
+  </div>
+
+  <div id="empty" class="empty">
+    <div class="icon">&#9679;</div>
+    <div>Enter a Jira issue key and click Generate tests.</div>
+  </div>
+
+</div>
+
+<script>
+  const selectedTypes = new Set(['positive','negative','edge','security','api']);
+  let configOpen = false;
+
+  document.getElementById('jira-key').addEventListener('input', function(){ this.value = this.value.toUpperCase(); });
+  document.getElementById('jira-key').addEventListener('keydown', e => { if (e.key === 'Enter') generate(); });
+
+  document.querySelectorAll('#type-tags .tag').forEach(t => {
+    t.onclick = () => {
+      const v = t.dataset.val;
+      if (selectedTypes.has(v)) { selectedTypes.delete(v); t.classList.remove('active'); }
+      else { selectedTypes.add(v); t.classList.add('active'); }
+    };
+  });
+
+  function toggleConfig() {
+    configOpen = !configOpen;
+    document.getElementById('config-panel').style.display = configOpen ? 'block' : 'none';
+    document.getElementById('cfg-btn').textContent = configOpen ? 'Hide config' : 'Configure';
+  }
+
+  function showStatus(msg, type) {
+    const el = document.getElementById('status-bar');
+    el.style.display = 'flex';
+    el.className = 'status status-' + type;
+    el.innerHTML = type === 'info'
+      ? `<div class="spinner"></div><span>${msg}</span>`
+      : `<span>${msg}</span>`;
+  }
+
+  function switchTab(name) {
+    ['cases','playwright','pom'].forEach(n => {
+      document.getElementById('view-' + n).style.display = n === name ? 'block' : 'none';
+    });
+    document.querySelectorAll('.tab-btn').forEach((b, i) => {
+      b.classList.toggle('active', ['cases','playwright','pom'][i] === name);
+    });
+  }
+
+  function typePill(t) {
+    const labels = { positive:'happy path', negative:'negative', edge:'edge', security:'security', api:'api' };
+    return `<span class="pill pill-${t}">${labels[t]||t}</span>`;
+  }
+  function prioClass(p) { return `pill-${(p||'medium').toLowerCase()}`; }
+
+  function renderResults(data) {
+    const tcs = data.testCases || [];
+    document.getElementById('empty').style.display = 'none';
+    document.getElementById('results').style.display = 'block';
+
+    const count = t => tcs.filter(c => c.type === t).length;
+    document.getElementById('metrics-row').innerHTML = `
+      <div class="metric"><div class="label">Total tests</div><div class="value">${tcs.length}</div></div>
+      <div class="metric"><div class="label">Happy path</div><div class="value">${count('positive')}</div></div>
+      <div class="metric"><div class="label">Negative</div><div class="value">${count('negative')}</div></div>
+      <div class="metric"><div class="label">Edge / security</div><div class="value">${count('edge') + count('security')}</div></div>
+    `;
+
+    document.getElementById('tc-list').innerHTML = tcs.map((tc, i) => `
+      <div class="tc-card">
+        <div class="tc-header" id="hdr-${i}" onclick="toggle(${i})">
+          <span class="tc-id">${tc.id||'TC-'+(i+1).toString().padStart(3,'0')}</span>
+          <span class="tc-title">${tc.title}</span>
+          <div class="tc-badges">${typePill(tc.type)}<span class="pill ${prioClass(tc.priority)}">${(tc.priority||'medium')}</span></div>
+          <span class="chevron" id="chev-${i}">▾</span>
+        </div>
+        <div class="tc-body" id="body-${i}">
+          ${tc.preconditions?.length ? `
+            <div class="tc-section">
+              <h4>Preconditions</h4>
+              ${tc.preconditions.map(p => `<div class="precond">${p}</div>`).join('')}
+            </div>` : ''}
+          <div class="tc-section">
+            <h4>Steps</h4>
+            <table class="step-table">
+              <thead><tr><th>#</th><th>Action</th><th>Expected result</th></tr></thead>
+              <tbody>
+                ${(tc.steps||[]).map(s => `<tr>
+                  <td class="step-num">${s.step}</td>
+                  <td>${s.action}</td>
+                  <td>${s.expectedResult}</td>
+                </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
+          ${tc.tags?.length ? `<div class="tc-section"><h4>Tags</h4><div class="tag-row">${tc.tags.map(g=>`<span class="tag">${g}</span>`).join('')}</div></div>` : ''}
+        </div>
+      </div>
+    `).join('');
+
+    document.getElementById('pw-code').textContent = data.playwrightSpec || '// No spec generated';
+    document.getElementById('pom-code').textContent = data.pageObjectModel || '// No POM generated';
+  }
+
+  function toggle(i) {
+    const body = document.getElementById('body-' + i);
+    const hdr = document.getElementById('hdr-' + i);
+    const chev = document.getElementById('chev-' + i);
+    const open = body.classList.toggle('open');
+    hdr.classList.toggle('open', open);
+    chev.classList.toggle('open', open);
+  }
+
+  function copyCode(id) {
+    navigator.clipboard.writeText(document.getElementById(id).textContent).then(() => {
+      const btn = event.target;
+      btn.textContent = 'Copied!';
+      setTimeout(() => btn.textContent = 'Copy', 1500);
+    });
+  }
+
+  async function generate() {
+    const key = (document.getElementById('jira-key').value || '').trim().toUpperCase();
+    if (!key) { document.getElementById('jira-key').focus(); return; }
+    if (!/^[A-Z]+-\d+$/.test(key)) { showStatus('Issue key must match format PROJ-123', 'error'); return; }
+
+    document.getElementById('gen-btn').disabled = true;
+    document.getElementById('results').style.display = 'none';
+    document.getElementById('empty').style.display = 'none';
+    showStatus(`Generating test cases for ${key}…`, 'info');
+
+    try {
+      const body = {
+        issueKey: key,
+        testTypes: [...selectedTypes],
+        usePOM: document.getElementById('use-pom').value === 'true',
+        extraContext: document.getElementById('extra-ctx').value,
+        jiraUrl: document.getElementById('jira-url').value || '',
+        jiraEmail: document.getElementById('jira-email').value || '',
+        jiraToken: document.getElementById('jira-token').value || '',
+      };
+
+      const resp = await fetch('/api/generate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const json = await resp.json();
+      if (!resp.ok || json.error) throw new Error(json.error || 'Server error');
+
+      showStatus(`${json.data.testCases?.length || 0} test cases generated for ${key}`, 'success');
+      renderResults(json.data);
+    } catch (e) {
+      showStatus('Error: ' + e.message, 'error');
+      document.getElementById('empty').style.display = 'block';
+    } finally {
+      document.getElementById('gen-btn').disabled = false;
+    }
+  }
+
+  // Check server health on load
+  fetch('/api/health').then(r => r.json()).then(h => {
+    const badge = document.getElementById('mode-badge');
+    if (h.jira) { badge.className = 'badge badge-connected'; badge.textContent = 'Jira connected'; }
+    else { badge.className = 'badge badge-demo'; badge.textContent = 'demo mode'; }
+  }).catch(() => {});
+</script>
+</body>
+</html>

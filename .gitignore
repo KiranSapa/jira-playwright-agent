@@ -1,0 +1,9 @@
+node_modules/
+.venv/
+.env
+output/
+tests/*.spec.ts
+tests/pages/
+playwright-report/
+test-results/
+.DS_Store
