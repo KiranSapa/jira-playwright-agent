@@ -4,7 +4,7 @@
   "description": "AI agent that generates Playwright test cases from Jira tickets using Claude",
   "main": "src/agent.js",
   "scripts": {
-    "start": "node src/agent.js",
+    "start": "node src/server.js",
     "ui": "node src/server.js",
     "generate": "node src/agent.js",
     "test:run": "npx playwright test",
